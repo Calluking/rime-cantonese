@@ -15,7 +15,7 @@ moves, context can briefly refer to the old location.
 ## Install on Windows
 
 1. Open Weasel's user folder (小狼毫 → 用户文件夹). Back up your custom YAML.
-2. Copy all seven Lua files in this folder's `lua` directory into the user
+2. Copy all nine Lua files in this folder's `lua` directory into the user
    folder's `lua` directory. Keep any other Lua modules.
 3. Copy `jyut6ping3.custom.yaml` beside that directory. If the file already
    exists, merge the entries into the existing `patch:`. If you already have
@@ -25,11 +25,20 @@ moves, context can briefly refer to the old location.
 
 Use the Rime menu to switch between 聯想開 and 聯想關. It defaults to on
 when the schema loads. Choose 多詞 for up to three selections or 單詞 for
-only the last selection. When upgrading, replace all seven modules and
+only the last selection. When upgrading, replace all nine modules and
 merge the new processor and switches into your patch. Avoid duplicate YAML
 keys. If another processor uses the same insertion point, keep the F6
 processor first and put the other at the next position. To uninstall,
-remove this add-on's patch entries and seven modules, then redeploy.
+remove this add-on's patch entries and nine modules, then redeploy.
+
+## Phase 4 Cantonese sentences
+
+Choose 粵句開 in the Rime menu to try the experimental sentence decoder.
+It defaults to off. Type `ngotingjatsoengheoisikfaan` in one composition.
+A suggested sentence marked 粵句 comes before the native result. The
+original remains selectable. This switch is independent of 聯想開 and
+個人開. See [the model notes](../sentences/README.md) for sources,
+evaluation and limitations.
 
 ## Phase 3 personal learning
 
