@@ -1,7 +1,11 @@
 -- Only the current Rime session supplies context. Never inspect the document.
 local hints = require("cantonese_pairs")
 local completions = require("cantonese_completions")
+local shortcuts = require("cantonese_shortcuts")
+local follow = require("cantonese_next")
 local M = {}
+
+local initials = require("cantonese_initials")
 local timeout = 30
 
 local function clear(env)
@@ -97,6 +101,13 @@ local function predict(env, ctx, code)
   local words = env.words
   for i = 1, #words do
     local key = table.concat(words, "", i) .. ":" .. code:sub(1, 2)
+    if #code == 1 and not ctx:get_option("no_cantonese_single") then
+      local choice = shortcuts[key]
+      if choice then
+        local full, target = choice:match("^([a-z]+)(.+)$")
+        return target, full:sub(2)
+      end
+    end
     local bucket = completions[key]
     if bucket then
       for full, text in bucket:gmatch("([a-z]+)([^a-z ]+)") do
@@ -111,21 +122,48 @@ end
 function M.func(input, env)
   local ctx = env.engine.context
   local code = ctx.input
-  local wanted, suggestion, remainder
-  if not ctx:get_option("no_cantonese_context") and #code >= 2
-      and code:match("^[a-z]+$") and ctx.caret_pos == #code then
-    wanted = lookup(env, ctx, code)
-    suggestion, remainder = predict(env, ctx, code)
+  local request = follow.next[ctx:get_property("cantonese_next_request")]
+  if request and request[2] == code then
+    yield(Candidate("cantonese_next", 0, #code, request[1], ""))
+    return
   end
-  -- Keep the native first choice and require explicit selection. The
-  -- downstream uniquifier removes any duplicate later in the stream.
+
+  local wanted, suggestion, remainder, short
+  local ordinary = code:match("^[a-z]+$") and not code:find("[xvq]")
+      and not code:match("^r") and ctx.caret_pos == #code
+  if ordinary and not ctx:get_option("no_cantonese_context") then
+    wanted = lookup(env, ctx, code)
+    if #code == 1 then wanted = nil end
+    suggestion, remainder = predict(env, ctx, code)
+    if #code >= 3 and not ctx:get_option("no_cantonese_completion")
+        and not ctx:get_option("no_cantonese_initials") then
+      local choice = shortcuts[":" .. code]
+      short = initials[code] or (choice and choice:match("^[a-z]+(.+)$"))
+    end
+  end
+
+  local preview = ordinary and follow.enabled(ctx)
+  local function show(cand)
+    local pair = preview and follow.next[cand.text]
+    if pair and cand.start == 0 and cand._end == #code then
+      cand = ShadowCandidate(cand, cand.type, cand.text,
+        (cand.comment or "") .. " F6→" .. pair[1], false)
+    end
+    yield(cand)
+  end
+
+  -- Keep the first result. Preserve Phase 2 when both shortcuts apply.
   local emit = yield
-  if suggestion then
+  if suggestion or short or preview then
     emit = function(first)
       emit = yield
-      yield(first)
-      if first.start == 0 and first.text ~= suggestion then
-        yield(Candidate("completion", 0, #code, suggestion, " ↦ " .. remainder))
+      show(first)
+      if first.start ~= 0 then return end
+      if suggestion and suggestion ~= first.text then
+        show(Candidate("completion", 0, #code, suggestion, " ↦ " .. remainder))
+      end
+      if short and short ~= first.text and short ~= suggestion then
+        show(Candidate("completion", 0, #code, short, " 簡"))
       end
     end
   end

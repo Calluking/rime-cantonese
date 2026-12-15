@@ -3,7 +3,9 @@ param(
     [Parameter(Mandatory)][string]$ProfilePath,
     [string]$Weasel = 'C:\Program Files\Rime\weasel-0.17.4',
     [string]$Cases = "$PSScriptRoot/../extras/context/completion-cases.txt",
-    [switch]$DisableCompletion
+    [switch]$DisableCompletion,
+    [switch]$Messages,
+    [switch]$Phase2
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
@@ -37,6 +39,80 @@ public class CantoneseTrace {
 [DllImport("rime.dll")] static extern bool RimeDestroySession(UIntPtr id);
 [DllImport("rime.dll")] static extern void RimeSetOption(UIntPtr id,string name,int value);
 
+[StructLayout(LayoutKind.Sequential)] public struct Commit {public int size; public IntPtr text;}
+[DllImport("rime.dll")] static extern bool RimeGetCommit(UIntPtr id,ref Commit c);
+[DllImport("rime.dll")] static extern bool RimeFreeCommit(ref Commit c);
+
+static string ReadCommit(UIntPtr id) {
+    var cm = new Commit {size=Marshal.SizeOf<Commit>()-4};
+    if (!RimeGetCommit(id,ref cm)) throw new Exception("Missing commit");
+    try { return Marshal.PtrToStringUTF8(cm.text); }
+    finally { RimeFreeCommit(ref cm); }
+}
+
+// Probe both spellings, then replay only the chosen path with real key events.
+static void Message(UIntPtr id, string[] a) {
+    string goal=a[0], done="", actions="", next="";
+    int count=0;
+    while (done.Length < goal.Length) {
+        var rest=goal.Substring(done.Length);
+        if (next!="" && rest.StartsWith(next)) {
+            RimeProcessKey(id,0xffc3,0);
+            if (ReadCommit(id)!=next) throw new Exception("Expected F6 to commit "+next);
+            done+=next;
+            count++;
+            actions+=" F6";
+            next="";
+            continue;
+        }
+        var full=String.Concat(a[(done.Length+1)..]);
+        string abbr="", best="", keys="", hint="";
+        for (int i=done.Length+1; i<a.Length; i++) abbr+=a[i][0];
+        int rank=0;
+        double score=0;
+        foreach (var spelling in new[]{abbr,full}) {
+            RimeClearComposition(id);
+            string code="";
+            foreach (char c in spelling) {
+                RimeProcessKey(id,c,0);
+                code+=c;
+                var it=new I();
+                if (!RimeCandidateListBegin(id,ref it)) continue;
+                try {
+                    for (int j=0; j<40 && RimeCandidateListNext(ref it); j++) {
+                        string w=Marshal.PtrToStringUTF8(it.text);
+                        if (w.Length==0 || !rest.StartsWith(w)) continue;
+                        int limit=spelling==abbr ? w.Length :
+                            String.Concat(a[(done.Length+1)..(done.Length+w.Length+1)]).Length;
+                        if (code.Length>limit) continue;
+                        double ratio=(double)w.Length/(code.Length+1+j/8);
+                        if (ratio<score || (ratio==score && w.Length<=best.Length)) continue;
+                        score=ratio;
+                        keys=code;
+                        best=w;
+                        rank=j;
+                        var comment=Marshal.PtrToStringUTF8(it.comment)??"";
+                        hint=comment.Contains("F6→") ? comment.Split("F6→")[1].Trim() : "";
+                    }
+                } finally { RimeCandidateListEnd(ref it); }
+                if (best==rest) break;
+            }
+            if (best==rest) break;
+        }
+        RimeClearComposition(id);
+        if (best=="") throw new Exception("Unreachable suffix "+rest);
+        foreach (char c in keys) RimeProcessKey(id,c,0);
+        for (int i=0; i<rank/8; i++) RimeProcessKey(id,0xff56,0);
+        RimeProcessKey(id,'1'+rank%8,0);
+        if (ReadCommit(id)!=best) throw new Exception("Expected "+best+" for "+keys);
+        count+=keys.Length+1+rank/8;
+        actions+=" "+keys+"#"+(rank+1);
+        done+=best;
+        next=hint;
+    }
+    Console.WriteLine(goal+" "+count+" "+done+actions);
+}
+
 static int Find(UIntPtr id, string target) {
     var it = new I();
     if (!RimeCandidateListBegin(id, ref it)) return -1;
@@ -59,7 +135,7 @@ static string Page(UIntPtr id) {
     return String.Join("|", items);
 }
 
-public static void Run(string shared, string path, string cases, bool disable) {
+public static void Run(string shared, string path, string cases, bool disable, bool messages, bool phase2) {
     var t = new T { size=Marshal.SizeOf<T>()-4, shared=shared, user=path,
                     app="rime.test", log="", level=1 };
     RimeSetup(ref t);
@@ -69,12 +145,20 @@ public static void Run(string shared, string path, string cases, bool disable) {
         RimeJoinMaintenanceThread();
         foreach (string line in System.IO.File.ReadLines(cases)) {
             var a = line.Split(' ');
-            if (a.Length != 4) throw new ArgumentException(line);
+            if (messages ? a.Length != a[0].Length + 1 : a.Length != 4) throw new ArgumentException(line);
             var id = RimeCreateSession();
             try {
                 if (!RimeSelectSchema(id, "jyut6ping3"))
                     throw new Exception("Could not select jyut6ping3");
                 RimeSetOption(id, "no_cantonese_completion", disable ? 1 : 0);
+                if (phase2) {
+                    foreach (var feature in new[]{"single", "next", "initials"})
+                        RimeSetOption(id,"no_cantonese_"+feature,1);
+                }
+                if (messages) {
+                    Message(id, a);
+                    continue;
+                }
                 foreach (char c in a[0]) RimeProcessKey(id,c,0);
                 int found = Find(id,a[1]);
                 if (found < 0 || !RimeSelectCandidate(id,(UIntPtr)found)) {
@@ -94,4 +178,4 @@ public static void Run(string shared, string path, string cases, bool disable) {
 }
 }
 "@
-[CantoneseTrace]::Run($shared, $root, (Resolve-Path $Cases).Path, $DisableCompletion.IsPresent)
+[CantoneseTrace]::Run($shared, $root, (Resolve-Path $Cases).Path, $DisableCompletion.IsPresent, $Messages.IsPresent, $Phase2.IsPresent)
