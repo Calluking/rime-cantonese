@@ -3,6 +3,7 @@ local hints = require("cantonese_pairs")
 local completions = require("cantonese_completions")
 local shortcuts = require("cantonese_shortcuts")
 local follow = require("cantonese_next")
+local sentence = require("cantonese_sentence")
 local personal = require("cantonese_personal")
 local M = {}
 
@@ -157,9 +158,11 @@ function M.func(input, env)
 
   -- Keep the first result. Preserve Phase 2 when both shortcuts apply.
   local emit = yield
-  if suggestion or short or preview then
+  if suggestion or short or preview or (ordinary and ctx:get_option("cantonese_sentence")) then
     emit = function(first)
       emit = yield
+      local text = ordinary and not preferred and sentence.suggest(ctx, code, first)
+      if text then show(Candidate("cantonese_sentence", 0, #code, text, " 粵句")) end
       show(first)
       if first.start ~= 0 then return end
       if suggestion and suggestion ~= first.text then

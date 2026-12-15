@@ -1,0 +1,12 @@
+chat 我哋今晚去睇戲 ngo dei gam maan heoi tai hei
+chat 你聽日想去邊 nei ting jat soeng heoi bin
+chat 我仲未返到屋企 ngo zung mei faan dou uk kei
+chat 而家落緊雨 ji gaa lok gan jyu
+work 我聽朝要返公司 ngo ting ziu jiu faan gung si
+work 請你聽日再打電話 cing nei ting jat zoi daa din waa
+work 我未收到份報告 ngo mei sau dou fan bou gou
+work 今次會議取消 gam ci wui ji ceoi siu
+mixed 可唔可以send個file畀我 ho m ho ji sen go faai lou bei ngo
+mixed 我已經check咗email ngo ji ging cek zo ji meu
+mixed 今日唔使OT gam jat m sai ou ti
+mixed 公司個wifi用唔到 gung si go waai faai jung m dou

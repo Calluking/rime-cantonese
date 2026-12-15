@@ -1,0 +1,36 @@
+chat 我聽日想去食飯 ngo ting jat soeng heoi sik faan
+chat 今晚你想食咩 gam maan nei soeng sik me
+chat 佢哋而家喺邊 keoi dei ji gaa hai bin
+chat 我哋等陣去飲茶 ngo dei dang zan heoi jam caa
+chat 你有冇帶遮 nei jau mou daai ze
+chat 聽朝我要搭地鐵 ting ziu ngo jiu daap dei tit
+chat 我唔知道佢幾時返 ngo m zi dou keoi gei si faan
+chat 你可唔可以幫我 nei ho m ho ji bong ngo
+chat 我哋下次再見 ngo dei haa ci zoi gin
+chat 今日天氣真係好凍 gam jat tin hei zan hai hou dung
+chat 你返到屋企未 nei faan dou uk kei mei
+chat 我想買兩張飛 ngo soeng maai loeng zoeng fei
+work 聽日下晝要開會 ting jat haa zau jiu hoi wui
+work 請你睇下份文件 cing nei tai haa fan man gin
+work 我已經收到通知 ngo ji ging sau dou tung zi
+work 你幾時交報告 nei gei si gaau bou gou
+work 今日要早啲返工 gam jat jiu zou di faan gung
+work 我哋一齊討論下 ngo dei jat cai tou leon haa
+work 可唔可以改時間 ho m ho ji goi si gaan
+work 佢而家喺公司 keoi ji gaa hai gung si
+work 麻煩你確認一下 maa faan nei kok jing jat haa
+work 我想請兩日假 ngo soeng cing loeng jat gaa
+work 聽朝十點見 ting ziu sap dim gin
+work 我仲未做完 ngo zung mei zou jyun
+mixed 你收到email未 nei sau dou ji meu mei
+mixed 我哋今日要OT ngo dei gam jat jiu ou ti
+mixed 請你check下 cing nei cek haa
+mixed 我想下載個app ngo soeng haa zoi go ep
+mixed 呢度有冇wifi ni dou jau mou waai faai
+mixed 你send畀我 nei sen bei ngo
+mixed 聽日一齊食lunch ting jat jat cai sik lan cyu
+mixed 我搵唔到個file ngo wan m dou go faai lou
+mixed 你覺得OK嗎 nei gok dak ou kei maa
+mixed 佢喺IT部做嘢 keoi hai aai ti bou zou je
+mixed 幫我搵部ATM bong ngo wan bou ei ti em
+mixed 我個USB喺邊 ngo go ju e si bi hai bin

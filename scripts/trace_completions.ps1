@@ -5,19 +5,27 @@ param(
     [string]$Cases = "$PSScriptRoot/../extras/context/completion-cases.txt",
     [switch]$DisableCompletion,
     [switch]$Messages,
+    [ValidateSet("off","on","grammar","default")][string]$Sentences,
     [switch]$Phase2,
     [ValidateSet("off","on","native")][string]$Learning,
     [switch]$Reverse,
     [switch]$Probe,
-    [switch]$Retrain
+    [switch]$Retrain,
+    [switch]$TrialProfile
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $shared = (Resolve-Path "$Weasel/data").Path
 $null = Resolve-Path "$Weasel/rime.dll"
 $env:PATH = "$Weasel;$env:PATH"
+if ($Sentences -and !$PSBoundParameters.ContainsKey("Cases")) { $Cases = "$PSScriptRoot/../extras/sentences/replay.txt" }
 if ($Learning -and !$PSBoundParameters.ContainsKey("Cases")) { $Cases = "$PSScriptRoot/../extras/context/preferences.txt" }
-if ($Probe -or $Retrain) {
+if ($TrialProfile) {
+    if (!$Sentences -or !(Test-Path -LiteralPath "$ProfilePath/.synthetic-sentence-test")) {
+        throw "Use a disposable sentence test directory only"
+    }
+    $root = (Resolve-Path $ProfilePath).Path
+} elseif ($Probe -or $Retrain) {
     if (!$Learning -or !(Test-Path "$ProfilePath/.synthetic-cantonese-test")) {
         throw "Only reuse a synthetic learning test directory"
     }
@@ -195,7 +203,40 @@ static void Preferences(string cases, string mode, bool reverse, bool probe) {
     Console.WriteLine("ms p50 "+times[times.Count/2]+" p95 "+times[(int)(0.95*times.Count)]);
 }
 
-public static void Run(string shared, string path, string cases, bool disable, bool messages, bool phase2, string mode, bool reverse, bool probe) {
+static void Sentences(string cases, string mode) {
+    var times = new System.Collections.Generic.List<double>();
+    var cold=System.Diagnostics.Stopwatch.StartNew();
+    foreach (string line in System.IO.File.ReadLines(cases)) {
+        var a=line.Split(' ');
+        var id=RimeCreateSession();
+        try {
+            if (!RimeSelectSchema(id,"jyut6ping3")) throw new Exception("schema");
+            if (mode=="grammar") RimeSetOption(id,"no_cantonese_context",1);
+            if (mode!="default") RimeSetOption(id,"cantonese_sentence",mode=="on"?1:0);
+            if (cold.IsRunning) {
+                cold.Stop();
+                Console.WriteLine("setup "+cold.Elapsed.TotalMilliseconds);
+            }
+            foreach (char c in String.Concat(a[2..])) {
+                var timer=System.Diagnostics.Stopwatch.StartNew();
+                if (!RimeProcessKey(id,c,0)) throw new Exception("Unexpected key "+c);
+                var it=new I();
+                if (RimeCandidateListBegin(id,ref it)) {
+                    RimeCandidateListNext(ref it);
+                    RimeCandidateListEnd(ref it);
+                }
+                times.Add(timer.Elapsed.TotalMilliseconds);
+            }
+            Console.WriteLine(a[0]+" "+a[1]+" "+Page(id));
+            RimeClearComposition(id);
+        } finally { RimeDestroySession(id); }
+    }
+    times.Sort();
+    Console.WriteLine("ms "+times[times.Count/2]+" "+times[(int)(0.95*times.Count)]
+        +" peak "+System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64);
+}
+
+public static void Run(string shared, string path, string cases, bool disable, bool messages, bool phase2, string mode, bool reverse, bool probe, string sentences) {
     var t = new T { size=Marshal.SizeOf<T>()-4, shared=shared, user=path,
                     app="rime.test", log="", level=1 };
     RimeSetup(ref t);
@@ -203,6 +244,7 @@ public static void Run(string shared, string path, string cases, bool disable, b
     try {
         RimeStartMaintenance(true);
         RimeJoinMaintenanceThread();
+        if (!String.IsNullOrEmpty(sentences)) { Sentences(cases, sentences); return; }
         if (!String.IsNullOrEmpty(mode)) { Preferences(cases, mode, reverse, probe); return; }
         foreach (string line in System.IO.File.ReadLines(cases)) {
             var a = line.Split(' ');
@@ -239,4 +281,4 @@ public static void Run(string shared, string path, string cases, bool disable, b
 }
 }
 "@
-[CantoneseTrace]::Run($shared, $root, (Resolve-Path $Cases).Path, $DisableCompletion.IsPresent, $Messages.IsPresent, $Phase2.IsPresent, $Learning, $Reverse.IsPresent, $Probe.IsPresent)
+[CantoneseTrace]::Run($shared, $root, (Resolve-Path $Cases).Path, $DisableCompletion.IsPresent, $Messages.IsPresent, $Phase2.IsPresent, $Learning, $Reverse.IsPresent, $Probe.IsPresent, $Sentences)

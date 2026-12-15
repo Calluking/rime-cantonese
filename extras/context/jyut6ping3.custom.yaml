@@ -23,3 +23,6 @@ patch:
     - name: cantonese_personal
       reset: 0
       states: [ 個人關, 個人開 ]
+    - name: cantonese_sentence
+      reset: 0
+      states: [ 粵句關, 粵句開 ]
