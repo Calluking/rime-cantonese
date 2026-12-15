@@ -4,3 +4,6 @@ patch:
     - name: no_cantonese_context
       reset: 0
       states: [ 聯想開, 聯想關 ]
+    - name: no_multi_context
+      reset: 0
+      states: [ 多詞, 單詞 ]
