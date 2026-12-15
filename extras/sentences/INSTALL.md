@@ -1,4 +1,4 @@
-# Cantonese for Weasel · 0.4.0 trial
+# Cantonese for Weasel · 0.4.0 RC2
 
 Tested on 64-bit Windows with Weasel 0.17.4 and its Lua plugin. Use the
 standard shared Weasel data, including zh-hant-t-essay-bgw.gram. This
@@ -29,7 +29,7 @@ lists every shipped file except the manifest itself, with its SHA-256.
    個人開. Context and completion start on. Select 返 then type u for 屋企.
    Also try ngdj, explicit tones, English switching and cursor movement.
 
-The optional Cantonese emoji package is separate. Without it, Weasel may
+For the ZIP, the optional Cantonese emoji package is separate. Without it, Weasel may
 report a missing emoji_cantonese.json. Leave emoji off. The stroke alias
 needs the standard stroke dictionary. Extra reverse lookup schemas depend
 on their corresponding Weasel packages.

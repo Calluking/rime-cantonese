@@ -151,11 +151,11 @@ changes and expiry cancel it. No text is inserted automatically. If your
 application uses F6, choose 續詞關. For a quick check, repeat the example
 after Backspace or a six-second pause. F6 should no longer insert 屋企.
 
-Run `python3 scripts/build_shortcuts.py` to rebuild 32,498 entries from the
+Run `python3 scripts/build_shortcuts.py` to rebuild 26,784 entries from the
 fork's readings, frequency table and context preferences. A competing
 reading must lose by at least a factor of two for the leading text to be
-included. The generator skips initials that are full spellings. Handwritten
-phrase combinations in `cantonese_initials.lua` can also offer common
+included. RC2 keeps dictionary initials in native Rime order. Only curated
+phrase combinations in `cantonese_initials.lua` can offer common
 readings alongside native results. Shortcuts preserve the first candidate
 and can move lower choices down. The 32 F6 suggestions are curated separately.
 

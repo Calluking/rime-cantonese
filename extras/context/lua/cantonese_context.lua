@@ -122,6 +122,26 @@ local function predict(env, ctx, code)
   end
 end
 
+-- Prefer a location after a pronoun and a group boundary before 搵幫手.
+-- Match both the completed spelling and the ambiguous native rendering.
+local function collocation(code, first)
+  if first.start ~= 0 or first._end ~= #code or first:get_genuine().type ~= "sentence" then
+    return
+  end
+  local text = first.text
+  if code:match("hainidou$") then
+    for _, who in ipairs({"你", "我", "佢", "大家", "哋"}) do
+      local fixed, n = text:gsub(who .. "係呢度$", who .. "喺呢度")
+      if n > 0 then return fixed end
+    end
+  elseif code:match("zouwanbongsau$") then
+    for _, group in ipairs({"交流", "工作", "學習", "小", "關注"}) do
+      local fixed, n = text:gsub(group .. "遭瘟幫手$", group .. "組搵幫手")
+      if n > 0 then return fixed end
+    end
+  end
+end
+
 function M.func(input, env)
   local ctx = env.engine.context
   local code = ctx.input
@@ -136,16 +156,20 @@ function M.func(input, env)
       and not code:match("^r") and ctx.caret_pos == #code
   if ordinary and not ctx:get_option("no_cantonese_context") then
     wanted = lookup(env, ctx, code)
+    if not wanted and #env.words == 0 and code == "jiceoi" then wanted = "移除" end
+    if code == "zou" and env.words[#env.words] == "交流" then wanted = "組" end
     preferred = personal.preferred(ctx, env.words[#env.words], code)
     if #code == 1 then wanted = nil end
     suggestion, remainder = predict(env, ctx, code)
     if #code >= 3 and not ctx:get_option("no_cantonese_completion")
         and not ctx:get_option("no_cantonese_initials") then
-      local choice = shortcuts[":" .. code]
-      short = initials[code] or (choice and choice:match("^[a-z]+(.+)$"))
+      -- A dictionary initialism alone is too weak to displace candidate two.
+      short = initials[code]
     end
   end
 
+  local contextual = ordinary and not preferred and not ctx:get_option("ascii_mode")
+      and not ctx:get_option("no_cantonese_context") and #code >= 8
   local preview = ordinary and follow.enabled(ctx)
   local function show(cand)
     local pair = preview and follow.next[cand.text]
@@ -158,10 +182,11 @@ function M.func(input, env)
 
   -- Keep the first result. Preserve Phase 2 when both shortcuts apply.
   local emit = yield
-  if suggestion or short or preview or (ordinary and ctx:get_option("cantonese_sentence")) then
+  if suggestion or short or preview or contextual or (ordinary and ctx:get_option("cantonese_sentence")) then
     emit = function(first)
       emit = yield
-      local text = ordinary and not preferred and sentence.suggest(ctx, code, first)
+      local text = contextual and collocation(code, first)
+          or ordinary and not preferred and sentence.suggest(ctx, code, first)
       if text then show(Candidate("cantonese_sentence", 0, #code, text, " 粵句")) end
       show(first)
       if first.start ~= 0 then return end

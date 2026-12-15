@@ -1,4 +1,4 @@
-"""Generate ranked one-letter continuations and unambiguous initials."""
+"""Generate ranked one-letter continuations."""
 import re
 from collections import defaultdict
 from build_context import ROOT, rows
@@ -10,7 +10,6 @@ def build():
     counts = {w: int(n) for w, n in (line.split("\t") for line in
               (ROOT / "essay-cantonese.txt").read_text(encoding="utf-8").splitlines())}
     choices = defaultdict(dict)
-    full = set()
 
     def add(key, word, code, score):
         if not re.fullmatch("[a-z]+", code) or not re.fullmatch(r"[\u3400-\u9fff]+", word):
@@ -21,12 +20,9 @@ def build():
     for table in ("chars", "words"):
         for word, reading, *_ in rows(table):
             parts = re.sub("[1-6]", "", reading).split()
-            full.add("".join(parts))
             score = counts.get(word, 0)
             if score < 500 or len(parts) != len(word) or not 2 <= len(word) <= 6:
                 continue
-            if len(word) >= 3:
-                add(":" + "".join(p[0] for p in parts), word, "".join(parts), score)
             if not re.fullmatch(r"[\u3400-\u9fff]+", word):
                 continue
             for i in range(max(1, len(word) - 3), len(word)):
@@ -39,10 +35,7 @@ def build():
             left, code, target = line.split()
             add(left + ":" + code[0], target, code, 10_000_000 + counts.get(target, 0))
 
-    # Never assign an initials shortcut to a full dictionary spelling.
     for key, candidates in sorted(choices.items()):
-        if key.startswith(":") and key[1:] in full:
-            continue
         ordered = sorted(candidates, key=lambda w: (-candidates[w][0], w))
         weight, code = candidates[ordered[0]]
         if len(ordered) > 1 and weight < 2 * candidates[ordered[1]][0]:
