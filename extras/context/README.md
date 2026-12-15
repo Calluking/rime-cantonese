@@ -14,7 +14,7 @@ moves, context can briefly refer to the old location.
 ## Install on Windows
 
 1. Open Weasel's user folder (小狼毫 → 用户文件夹). Back up your custom YAML.
-2. Copy all three Lua files in this folder's `lua` directory into the user
+2. Copy all six Lua files in this folder's `lua` directory into the user
    folder's `lua` directory. Keep any other Lua modules.
 3. Copy `jyut6ping3.custom.yaml` beside that directory. If the file already
    exists, merge the entries into the existing `patch:`. If you already have
@@ -24,10 +24,75 @@ moves, context can briefly refer to the old location.
 
 Use the Rime menu to switch between 聯想開 and 聯想關. It defaults to on
 when the schema loads. Choose 多詞 for up to three selections or 單詞 for
-only the last selection. When upgrading, copy all three Lua files and add any missing switches to the existing switches/+ list. To uninstall, remove the added patch entries and
-the three Lua modules, then redeploy.
+only the last selection. When upgrading, replace all six modules and
+merge the new processor and switches into your patch. Avoid duplicate YAML
+keys. If another processor uses the same insertion point, keep the F6
+processor first and put the other at the next position. To uninstall,
+remove this add-on's patch entries and six modules, then redeploy.
 
-## Predictive completion
+## Phase 2.5 shortcuts
+
+All three switches default to on. 聯想關 or 補全關 disables all three.
+You can also switch each one off independently.
+
+| Switch | Try it | Expected behavior |
+| --- | --- | --- |
+| 單鍵開 | Select 返, type `u` | Press 2 for 屋企 |
+| 續詞開 | Type `faan`, look for 返 with `F6→屋企`, select 返 | Press F6 immediately to commit 屋企 |
+| 簡拼開 | Type `ndgj` or `ngdj` | Look for 我哋今日 marked 簡 |
+
+The F6 hint appears in a candidate comment **before** the first word is
+committed. Some clients hide comments. The shortcut only works for a marked
+selection, on the next key press within five seconds. Other keys, option
+changes and expiry cancel it. No text is inserted automatically. If your
+application uses F6, choose 續詞關. For a quick check, repeat the example
+after Backspace or a six-second pause. F6 should no longer insert 屋企.
+
+Run `python3 scripts/build_shortcuts.py` to rebuild 32,498 entries from the
+fork's readings, frequency table and context preferences. A competing
+reading must lose by at least a factor of two for the leading text to be
+included. The generator skips initials that are full spellings. Handwritten
+phrase combinations in `cantonese_initials.lua` can also offer common
+readings alongside native results. Shortcuts preserve the first candidate
+and can move lower choices down. The 32 F6 suggestions are curated separately.
+
+### Whole-message replay
+
+| Sample | Full spelling + one confirmation | Phase 2 | Phase 2.5 | Fewer keys vs Phase 2 |
+| --- | ---: | ---: | ---: | ---: |
+| 40 development messages | 578 | 295 | 251 | 14.9% |
+| 20 additional messages | 357 | 202 | 192 | 5.0% |
+| Combined | 935 | 497 | 443 | 10.9% |
+
+All 60 outputs matched in both versions. 25 paths got shorter, 33 stayed
+the same and two got longer. Savings against the theoretical full-spelling
+reference rose from 46.8% to 52.6%. Phase 2 already supports native initials.
+Neither sample needed F6. We tested F6 separately in Weasel 0.17.4.
+
+These small scripted samples overlap common phrases used in development.
+Each line gives the desired text followed by one untoned syllable per
+character. The replay knows the target. It probes prefixes of initials and
+full spellings, greedily favoring more matching characters per key within
+the first 40 candidates, stopping early on a complete match. It replays
+the chosen letters, page advances (eight results per page) and selection
+keys and checks the actual commit. Probes, reading time and corrections
+are excluded. Results do not estimate real-world typing speed.
+
+Run each command with a fresh profile. Repeat with `messages-extra.txt` and
+two different profile paths for the additional sample.
+
+```powershell
+pwsh -File scripts/trace_completions.ps1 -ProfilePath ../before -Messages -Cases extras/context/messages.txt -Phase2
+pwsh -File scripts/trace_completions.ps1 -ProfilePath ../after -Messages -Cases extras/context/messages.txt
+```
+
+The second output field is the key count. In the separate prefix benchmark
+below, use `-Phase2` in place of `-DisableCompletion` to isolate this update.
+Across 214 comparable continuations the count fell from 672 to 580 (13.7%).
+90 improved, 124 stayed equal and two other targets remained unreachable.
+First choices matched across all 1,020 prefixes.
+
+## Phase 2 predictive completion
 
 With 聯想開 and 補全開, select a word and type at least two letters of the
 next word. A matching completion may appear in the second slot. The arrow
