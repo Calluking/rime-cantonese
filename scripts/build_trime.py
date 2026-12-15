@@ -37,7 +37,7 @@ def build(target):
                 data = (ROOT / (name + ".dict.yaml")).read_text(encoding="utf-8")
                 stream.write((data.split("\n...\n", 1)[1] + "\n").encode())
             stream.write(body.encode())
-        for name in ("essay-cantonese.txt", "LICENSE-CC-BY", "LICENSE-ODbL", "README.md"):
+        for name in ("essay-cantonese.txt", "LICENSE-CC-BY", "LICENSE-ODbL", "LICENSE-jieba", "README.md"):
             out.write(ROOT / name, name)
 
 
