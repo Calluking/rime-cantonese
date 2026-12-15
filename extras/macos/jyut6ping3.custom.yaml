@@ -1,0 +1,6 @@
+patch:
+  "menu/page_size": 10
+  "switches/@0":
+    name: ascii_mode
+    reset: 0
+    states: ["中", "ABC"]

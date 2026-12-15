@@ -8,6 +8,9 @@ on:
       - '*.yaml'  # root directory only
       - '*.txt'
       - 'opencc/**'
+      - 'scripts/**'
+      - 'extras/**'
+      - '.github/workflows/deploy-test.yml'
   pull_request:
     branches:
       - main
@@ -15,6 +18,9 @@ on:
       - '*.yaml'
       - '*.txt'
       - 'opencc/**'
+      - 'scripts/**'
+      - 'extras/**'
+      - '.github/workflows/deploy-test.yml'
   workflow_dispatch:
 
 jobs:
@@ -43,19 +49,10 @@ jobs:
           cat log.tmp
           exit $(cat log.tmp | grep -c ^[EW]) 
 
-  check_jyutping_cpp:
+  check_tables:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - run: |
-          echo "Installing prerequisites..."
-          sudo apt-get install libboost-all-dev
-      - run: |
-          echo "Building checker from source..."
-          export LD_LIBRARY_PATH="/usr/lib/boost/lib"
-          g++ .ci/checker.cpp -o checker.o -Ofast -I/usr/include/boost -L/usr/lib/boost/lib -lboost_regex
-          chmod u+x ./checker.o
-      - run: |
-          echo "Checking jyut6ping3.dict.yaml"
-          time ./checker.o jyut6ping3.dict.yaml
+      - uses: actions/checkout@v5
+      - run: python3 -m pip install PyYAML
+      - run: python3 scripts/check_tables.py
+      - run: python3 scripts/build_trime.py trime.zip
