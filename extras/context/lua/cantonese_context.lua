@@ -3,6 +3,7 @@ local hints = require("cantonese_pairs")
 local completions = require("cantonese_completions")
 local shortcuts = require("cantonese_shortcuts")
 local follow = require("cantonese_next")
+local personal = require("cantonese_personal")
 local M = {}
 
 local initials = require("cantonese_initials")
@@ -36,6 +37,7 @@ function M.init(env)
     end
     env.last = expire(env)
     local words = env.words
+    personal.confirm(c, words[#words], text)
     words[#words + 1] = text
     if c:get_option("no_multi_context") then
       env.words = {text}
@@ -47,7 +49,7 @@ function M.init(env)
     if not key:release() then clear(env) end
   end)
   env.on_option = ctx.option_update_notifier:connect(function(_, name)
-    if name == "ascii_mode" or name == "no_cantonese_context" then
+    if name == "cantonese_personal" or name == "ascii_mode" or name == "no_cantonese_context" then
       clear(env)
     elseif name == "no_multi_context" and #env.words > 1 then
       env.words = {env.words[#env.words]}
@@ -128,11 +130,12 @@ function M.func(input, env)
     return
   end
 
-  local wanted, suggestion, remainder, short
+  local preferred, wanted, suggestion, remainder, short
   local ordinary = code:match("^[a-z]+$") and not code:find("[xvq]")
       and not code:match("^r") and ctx.caret_pos == #code
   if ordinary and not ctx:get_option("no_cantonese_context") then
     wanted = lookup(env, ctx, code)
+    preferred = personal.preferred(ctx, env.words[#env.words], code)
     if #code == 1 then wanted = nil end
     suggestion, remainder = predict(env, ctx, code)
     if #code >= 3 and not ctx:get_option("no_cantonese_completion")
@@ -168,29 +171,34 @@ function M.func(input, env)
     end
   end
   local pending = {}
-  for cand in input:iter() do
+  -- Restore the original context ranking if the learned text is absent.
+  local function flush()
     if wanted then
-      if cand.start ~= 0 or cand._end ~= #code
-          or (cand.type == "user_phrase" and utf8.len(cand.text) ~= 1)
-          or cand.type == "completion" or #pending >= 20 then
-        wanted = nil
-      elseif cand.text == wanted then
-        emit(cand)
-        cand = nil
-        wanted = nil
-      end
-      if not wanted then
-        for _, item in ipairs(pending) do emit(item) end
-        pending = {}
+      for i, item in ipairs(pending) do
+        if item.text == wanted then emit(table.remove(pending, i)); break end
       end
     end
-    if wanted then
-      pending[#pending + 1] = cand
-    elseif cand then
+    for _, item in ipairs(pending) do emit(item) end
+    pending, wanted, preferred = {}, nil, nil
+  end
+  for cand in input:iter() do
+    if not (wanted or preferred) then
       emit(cand)
+    elseif cand.start ~= 0 or cand._end ~= #code
+        or (cand.type == "user_phrase" and utf8.len(cand.text) ~= 1)
+        or cand.type == "completion" or #pending >= 20 then
+      flush()
+      emit(cand)
+    elseif (preferred and personal.matches(preferred, cand.text))
+        or (not preferred and cand.text == wanted) then
+      emit(cand)
+      wanted = nil
+      flush()
+    else
+      pending[#pending + 1] = cand
     end
   end
-  for _, item in ipairs(pending) do emit(item) end
+  flush()
 end
 
 return M

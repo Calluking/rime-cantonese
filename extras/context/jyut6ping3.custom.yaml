@@ -20,3 +20,6 @@ patch:
     - name: no_cantonese_initials
       reset: 0
       states: [ 簡拼開, 簡拼關 ]
+    - name: cantonese_personal
+      reset: 0
+      states: [ 個人關, 個人開 ]
