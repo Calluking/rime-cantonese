@@ -1,4 +1,4 @@
-[English](README-en.md) | [官話](README-cmn.md) | [分支設定、筆畫、macOS 同 Android 安裝指南](extras/README.md)
+[English](README-en.md) | [官話](README-cmn.md) | [分支設定、筆畫、macOS 同 Android 安裝指南](extras/README.md) | [候選詞排序](extras/ranking.md)
 
 <div lang="yue-HK">
 
