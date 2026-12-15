@@ -1,4 +1,5 @@
 patch:
+  "engine/processors/@before 0": lua_processor@*cantonese_next
   "engine/filters/@before 0": lua_filter@*cantonese_context
   "switches/+":
     - name: no_cantonese_context
@@ -10,3 +11,12 @@ patch:
     - name: no_cantonese_completion
       reset: 0
       states: [ 補全開, 補全關 ]
+    - name: no_cantonese_single
+      reset: 0
+      states: [ 單鍵開, 單鍵關 ]
+    - name: no_cantonese_next
+      reset: 0
+      states: [ 續詞開, 續詞關 ]
+    - name: no_cantonese_initials
+      reset: 0
+      states: [ 簡拼開, 簡拼關 ]
