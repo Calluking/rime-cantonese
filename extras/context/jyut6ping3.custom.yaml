@@ -7,3 +7,6 @@ patch:
     - name: no_multi_context
       reset: 0
       states: [ 多詞, 單詞 ]
+    - name: no_cantonese_completion
+      reset: 0
+      states: [ 補全開, 補全關 ]

@@ -1,5 +1,6 @@
 -- Only the current Rime session supplies context. Never inspect the document.
 local hints = require("cantonese_pairs")
+local completions = require("cantonese_completions")
 local M = {}
 local timeout = 30
 
@@ -90,13 +91,43 @@ local function lookup(env, ctx, code)
   return hints[words[n] .. ":" .. code]
 end
 
+-- The exact ranker has already expired or invalidated stale context.
+local function predict(env, ctx, code)
+  if ctx:get_option("no_cantonese_completion") then return end
+  local words = env.words
+  for i = 1, #words do
+    local key = table.concat(words, "", i) .. ":" .. code:sub(1, 2)
+    local bucket = completions[key]
+    if bucket then
+      for full, text in bucket:gmatch("([a-z]+)([^a-z ]+)") do
+        if #code < #full and full:sub(1, #code) == code then
+          return text, full:sub(#code + 1)
+        end
+      end
+    end
+  end
+end
+
 function M.func(input, env)
   local ctx = env.engine.context
   local code = ctx.input
-  local wanted
+  local wanted, suggestion, remainder
   if not ctx:get_option("no_cantonese_context") and #code >= 2
       and code:match("^[a-z]+$") and ctx.caret_pos == #code then
     wanted = lookup(env, ctx, code)
+    suggestion, remainder = predict(env, ctx, code)
+  end
+  -- Keep the native first choice and require explicit selection. The
+  -- downstream uniquifier removes any duplicate later in the stream.
+  local emit = yield
+  if suggestion then
+    emit = function(first)
+      emit = yield
+      yield(first)
+      if first.start == 0 and first.text ~= suggestion then
+        yield(Candidate("completion", 0, #code, suggestion, " ↦ " .. remainder))
+      end
+    end
   end
   local pending = {}
   for cand in input:iter() do
@@ -106,22 +137,22 @@ function M.func(input, env)
           or cand.type == "completion" or #pending >= 20 then
         wanted = nil
       elseif cand.text == wanted then
-        yield(cand)
+        emit(cand)
         cand = nil
         wanted = nil
       end
       if not wanted then
-        for _, item in ipairs(pending) do yield(item) end
+        for _, item in ipairs(pending) do emit(item) end
         pending = {}
       end
     end
     if wanted then
       pending[#pending + 1] = cand
     elseif cand then
-      yield(cand)
+      emit(cand)
     end
   end
-  for _, item in ipairs(pending) do yield(item) end
+  for _, item in ipairs(pending) do emit(item) end
 end
 
 return M
