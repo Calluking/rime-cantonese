@@ -14,20 +14,89 @@ moves, context can briefly refer to the old location.
 ## Install on Windows
 
 1. Open Weasel's user folder (小狼毫 → 用户文件夹). Back up your custom YAML.
-2. Copy the two files in this folder's `lua` directory into the user
+2. Copy all three Lua files in this folder's `lua` directory into the user
    folder's `lua` directory. Keep any other Lua modules.
 3. Copy `jyut6ping3.custom.yaml` beside that directory. If the file already
    exists, merge the entries into the existing `patch:`. If you already have
-   a `switches/+` list, append the switch to it. Keep just one copy of each key.
+   a `switches/+` list, append any missing switches to it. Keep just one copy of each key.
 4. Redeploy (重新部署) and choose 粵語拼音. Requires librime-lua with module
    loading. Tested with Weasel 0.17.4 and the ranked Cantonese dictionary.
 
 Use the Rime menu to switch between 聯想開 and 聯想關. It defaults to on
 when the schema loads. Choose 多詞 for up to three selections or 單詞 for
-only the last selection. If upgrading from the previous version, update the
-Lua filter and add the new no_multi_context switch under the existing
-switches/+ list. To uninstall, remove the added patch entries and
-the two Lua modules, then redeploy.
+only the last selection. When upgrading, copy all three Lua files and add any missing switches to the existing switches/+ list. To uninstall, remove the added patch entries and
+the three Lua modules, then redeploy.
+
+## Predictive completion
+
+With 聯想開 and 補全開, select a word and type at least two letters of the
+next word. A matching completion may appear in the second slot. The arrow
+shows the remaining letters. Select the suggestion with 2 or keep typing.
+The first candidate stays in place. Later candidates may move down.
+Switch to 補全關 to keep contextual ranking without extra completions.
+
+| Already selected | Type | Second candidate | Remaining keys |
+| --- | --- | --- | --- |
+| 返 | uk | 屋企 | kei |
+| 影 | so | 相 | eng |
+| 打 | di | 電話 | nwaa |
+| 睇 | di | 電視 | nsi |
+| 電腦 | ci | 程式 | ngsik |
+| 畫面 | ci | 清晰 | ngsik |
+
+Try Backspace after uk to remove the suggestion or Escape to cancel the
+composition. Entering an explicit tone or apostrophe bypasses prediction.
+The candidate is only offered if there is a native result. It never commits
+itself. With no recent selection, the filter supplies no completions.
+
+The index contains 34,899 combinations of preceding text and two initial
+letters. Each stores at most 12 continuations from weighted Cantonese entries
+or curated pairs. The filter matches the rest of the typed prefix at runtime.
+Run `python3 scripts/build_completions.py` after changing the inputs.
+
+### Completion benchmark
+
+[The test cases](completion-cases.txt) use four space-separated fields for
+the prior keys, prior selection, next keys and target. They include the 118
+single-selection examples and 100 longer words from the earlier Cifu sample
+split after their first character. There are 216 distinct cases. Two repeats
+are preserved for replay and only their first occurrence is scored.
+
+In Weasel 0.17.4 with eight candidates per page, compare against Phase 1
+(commit 1ff5e59). At each prefix, record the first 40 candidates. For each
+target, take the minimum of typed letters plus page advances plus one
+selection key. This measures the shortest available path once the context
+has been committed. It excludes the preceding word, reaction time, corrections
+and time spent reading suggestions. These are familiar combinations from
+the dictionary, not unseen conversation.
+
+| Result | Phase 1 | Phase 2 |
+| --- | ---: | ---: |
+| Reachable within the recorded menus | 182/216 | 214/216 |
+| Keys for the same 182 reachable targets | 785 | 548 |
+| First candidate changed across 1,020 prefixes | — | 0 |
+
+119 paths got shorter and 63 were unchanged. 32 additional targets became
+reachable and two remained absent. The latter groups are excluded from the
+30.2% savings figure. The 25% target applies to comparable continuations only.
+
+### Replay on Windows
+
+Run from the repository root with 64-bit PowerShell 7 and Python 3.
+Use two new directories. Each run creates an isolated profile. No personal
+dictionaries are required. Pass `-Weasel` with the installation directory
+if the default Weasel 0.17.4 path differs. Keep the same page size and shared
+data. These runs compare the current switch settings.
+
+```powershell
+pwsh -File scripts/trace_completions.ps1 -ProfilePath ../off -DisableCompletion > off.tsv
+pwsh -File scripts/trace_completions.ps1 -ProfilePath ../on > on.tsv
+python scripts/score_completions.py off.tsv on.tsv
+```
+
+Each trace line starts with the case followed by a tab-separated menu per
+letter. Vertical bars separate candidates. A missing setup selection fails
+scoring so that a skipped test cannot inflate the result.
 
 ## Try several selections
 
@@ -52,7 +121,7 @@ misleading clue.
 ## Try two separate inputs
 
 Select the first word, then type the next code without moving the cursor.
-The feature reorders existing options. It never inserts a word on its own.
+Context ranking reorders existing options. It never inserts a word on its own.
 
 | Last selection | Next input | Suggested first |
 | --- | --- | --- |
