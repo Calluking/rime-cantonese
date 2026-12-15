@@ -14,7 +14,7 @@ the files in your Rime user directory. Existing user history can affect ordering
 
 ## Optional desktop patches
 
-[Enable offline Cantonese context suggestions](context/README.md) to use the last selection when ranking the next word.
+[Enable offline Cantonese context suggestions](context/README.md) to use up to three recent selections when ranking the next word.
 
 Back up any existing custom files. Merge the individual keys under a single
 `patch:` if a file already exists or you want both patches. Redeploy afterwards.
