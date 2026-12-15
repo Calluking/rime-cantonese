@@ -1,0 +1,6 @@
+patch:
+  "engine/filters/@before 0": lua_filter@*cantonese_context
+  "switches/+":
+    - name: no_cantonese_context
+      reset: 0
+      states: [ 聯想開, 聯想關 ]
