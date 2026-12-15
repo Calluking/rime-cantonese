@@ -2,7 +2,8 @@
 
 This optional Weasel add-on uses up to three recent selections to rank
 the next word as you type. It works offline. The filter keeps a short
-in-memory buffer per Rime session and writes no history to disk.
+in-memory buffer per Rime session. Optional personal learning stores
+separate preference records described below.
 Rime's own user dictionary remains independent.
 
 The buffer is cleared when Rime reports a non-Han commit, an unhandled
@@ -14,7 +15,7 @@ moves, context can briefly refer to the old location.
 ## Install on Windows
 
 1. Open Weasel's user folder (小狼毫 → 用户文件夹). Back up your custom YAML.
-2. Copy all six Lua files in this folder's `lua` directory into the user
+2. Copy all seven Lua files in this folder's `lua` directory into the user
    folder's `lua` directory. Keep any other Lua modules.
 3. Copy `jyut6ping3.custom.yaml` beside that directory. If the file already
    exists, merge the entries into the existing `patch:`. If you already have
@@ -24,11 +25,104 @@ moves, context can briefly refer to the old location.
 
 Use the Rime menu to switch between 聯想開 and 聯想關. It defaults to on
 when the schema loads. Choose 多詞 for up to three selections or 單詞 for
-only the last selection. When upgrading, replace all six modules and
+only the last selection. When upgrading, replace all seven modules and
 merge the new processor and switches into your patch. Avoid duplicate YAML
 keys. If another processor uses the same insertion point, keep the F6
 processor first and put the other at the next position. To uninstall,
-remove this add-on's patch entries and six modules, then redeploy.
+remove this add-on's patch entries and seven modules, then redeploy.
+
+## Phase 3 personal learning
+
+Personal learning is **off by default**. With 聯想開, choose 個人開 in
+the Rime menu. To start enabled on future schema loads, change only
+`cantonese_personal` to `reset: 1` in your custom patch and redeploy.
+Choose 個人關 to pause both recording and ranking. Switching clears the
+short context buffer. Native Rime learning continues independently.
+
+For example, commit 唔, type `sik` and select 食. Repeat the same pair.
+The third time, 食 should come first even when the built-in context hint
+favors 識. Choosing another candidate once cancels the old preference.
+Choosing it twice makes it the new preference. This works only when the
+desired text already appears among eligible candidates for the spelling.
+It cannot substitute arbitrary synonyms with different Jyutping.
+
+The key combines the last selection and 2–24 plain letters. Both selections
+must contain 1–4 basic Han characters. The filter checks up to 20 full-span
+candidates, respecting the existing stop conditions for completions and
+learned multi-character words. Explicit tones, reverse lookup, partial
+selections, F6 insertions and displayed suggestions do not train it.
+Strength caps at three confirmations and drops by one each week of
+inactivity. A strength below two has no ranking effect. Expired entries
+are pruned at the next eligible commit.
+
+### Data and reset
+
+The add-on stores up to 256 associations per Rime user folder in
+`cantonese-preferences-v1.txt`. Each record contains two fingerprints, a
+count and a timestamp. They can reveal likely words through guessing.
+Treat this file and its temporary copies as private. No network service
+is used. Any external tool backing up the folder may copy these files.
+If the folder is unwritable, learning may last only for the current process.
+
+To forget preferences, exit the Weasel input service and run the following
+from this add-on directory with the actual user folder. Restart Weasel
+afterward. The script removes only this feature's file and its `.tmp` and
+`.bak` copies. It leaves native dictionaries and custom switches alone.
+Use 個人關 to prevent new learning.
+
+```powershell
+pwsh -File ./reset-personal.ps1 -ProfilePath "$env:APPDATA/Rime"
+```
+
+### Personalization benchmark
+
+Two separate simulated users made opposite choices for each of 12 cases.
+The cases deliberately pair ambiguous spellings with different preceding
+selections. Each round uses fresh sessions in the same profile. Rounds
+0–3 select the target and round 4 only inspects the result.
+
+| First choices across the two profiles | After four confirmations |
+| --- | ---: |
+| Native ranking with the context switch off | 12/24 |
+| Phase 2.5 at c34928f | 12/24 |
+| Phase 3 with 個人關 | 12/24 |
+| Phase 3 with 個人開 | 24/24 |
+
+The first two rounds matched the disabled control. After two confirmations
+the enabled profiles gained 13 first choices with zero losses (11 to 24).
+After four, they gained 12 with zero losses. All 24 survived restarting
+the test process. Reversing the first profile reached 12/12 new choices
+after two confirmations. Eight unrelated cases retained their first choices
+and target ranks. Simulating 15 days of inactivity removed the second
+profile's ranking advantage. Reset preserved all 28 native dictionary files
+by SHA-256. These are synthetic preference tests, not conversation accuracy.
+
+A separate sequential run on Weasel 0.17.4 measured the first profile.
+Letter processing through first candidate retrieval took 8.05/9.72 ms
+(median/p95) with learning off and 8.64/13.35 ms with it on. Selection
+through commit retrieval took 8.51/10.07 ms off and 11.62/16.69 ms on.
+These timings exclude startup and use a small store. They do not measure
+UI rendering or full-capacity write costs. The shared test installation
+lacked the optional Cantonese emoji configuration.
+Tested rime.dll SHA-256
+`2D8F1BC3737635A11D9FB1BFCA4DC9E70533633930A8A0142A81CA879C39C45B`.
+
+From the repository root use PowerShell 7 and a new directory for each
+training run. Repeat the first two commands with `-Reverse` and new paths
+for the opposing profile. Use `-Learning native` to disable context ranking.
+The columns are prior keys, prior text, next keys, choice A and choice B.
+
+```powershell
+pwsh -File scripts/trace_completions.ps1 -ProfilePath ../offA -Learning off > offA.txt
+pwsh -File scripts/trace_completions.ps1 -ProfilePath ../onA -Learning on > onA.txt
+python scripts/score_preferences.py offA.txt onA.txt
+pwsh -File scripts/trace_completions.ps1 -ProfilePath ../onA -Learning on -Probe
+pwsh -File scripts/trace_completions.ps1 -ProfilePath ../onA -Learning on -Probe -Cases extras/context/preferences-control.txt
+pwsh -File scripts/trace_completions.ps1 -ProfilePath ../onA -Learning on -Retrain -Reverse
+```
+
+Only use disposable test folders. A probe still commits setup selections to
+Rime. The replay refuses to reopen folders without its synthetic test marker.
 
 ## Phase 2.5 shortcuts
 

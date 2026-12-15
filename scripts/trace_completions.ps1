@@ -5,16 +5,29 @@ param(
     [string]$Cases = "$PSScriptRoot/../extras/context/completion-cases.txt",
     [switch]$DisableCompletion,
     [switch]$Messages,
-    [switch]$Phase2
+    [switch]$Phase2,
+    [ValidateSet("off","on","native")][string]$Learning,
+    [switch]$Reverse,
+    [switch]$Probe,
+    [switch]$Retrain
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot
 $shared = (Resolve-Path "$Weasel/data").Path
 $null = Resolve-Path "$Weasel/rime.dll"
 $env:PATH = "$Weasel;$env:PATH"
-$root = (New-Item -ItemType Directory -Path $ProfilePath).FullName
-Copy-Item "$repo/*.yaml","$repo/essay-cantonese.txt","$repo/opencc","$repo/extras/context/lua","$repo/extras/context/jyut6ping3.custom.yaml" $root -Recurse
-"patch:`n  schema_list:`n    - schema: jyut6ping3" | Set-Content "$root/default.custom.yaml"
+if ($Learning -and !$PSBoundParameters.ContainsKey("Cases")) { $Cases = "$PSScriptRoot/../extras/context/preferences.txt" }
+if ($Probe -or $Retrain) {
+    if (!$Learning -or !(Test-Path "$ProfilePath/.synthetic-cantonese-test")) {
+        throw "Only reuse a synthetic learning test directory"
+    }
+    $root = (Resolve-Path $ProfilePath).Path
+} else {
+    $root = (New-Item -ItemType Directory -Path $ProfilePath).FullName
+    Copy-Item "$repo/*.yaml","$repo/essay-cantonese.txt","$repo/opencc","$repo/extras/context/lua","$repo/extras/context/jyut6ping3.custom.yaml" $root -Recurse
+    "patch:`n  schema_list:`n    - schema: jyut6ping3" | Set-Content "$root/default.custom.yaml"
+    if ($Learning) { New-Item -ItemType File "$root/.synthetic-cantonese-test" | Out-Null }
+}
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Add-Type @"
 using System;
@@ -135,7 +148,54 @@ static string Page(UIntPtr id) {
     return String.Join("|", items);
 }
 
-public static void Run(string shared, string path, string cases, bool disable, bool messages, bool phase2) {
+static void Preferences(string cases, string mode, bool reverse, bool probe) {
+    var times = new System.Collections.Generic.List<double>();
+    var commits = new System.Collections.Generic.List<double>();
+    for (int round=0; round <= (probe ? 0 : 4); round++) {
+        foreach (string line in System.IO.File.ReadLines(cases)) {
+            var a=line.Split(' ');
+            var id=RimeCreateSession();
+            try {
+                if (!RimeSelectSchema(id,"jyut6ping3")) throw new Exception("schema");
+                if (mode=="on") RimeSetOption(id,"cantonese_personal",1);
+                if (mode=="native") RimeSetOption(id,"no_cantonese_context",1);
+                foreach (char c in a[0]) RimeProcessKey(id,c,0);
+                int prior=Find(id,a[1]);
+                if (prior<0 || !RimeSelectCandidate(id,(UIntPtr)prior))
+                    throw new Exception("Missing setup for "+line);
+                RimeCommitComposition(id);
+                if (ReadCommit(id)!=a[1]) throw new Exception("Setup mismatch");
+                foreach (char c in a[2]) {
+                    var timer=System.Diagnostics.Stopwatch.StartNew();
+                    RimeProcessKey(id,c,0);
+                    var it=new I();
+                    if (RimeCandidateListBegin(id,ref it)) {
+                        RimeCandidateListNext(ref it);
+                        RimeCandidateListEnd(ref it);
+                    }
+                    times.Add(timer.Elapsed.TotalMilliseconds);
+                }
+                var target=a[reverse?4:3];
+                int rank=Find(id,target);
+                Console.WriteLine(round+" "+a[1]+" "+a[2]+" "+target+" "+(rank+1)+" "+Page(id).Split('|')[0]);
+                if (rank<0) throw new Exception("Missing target "+target);
+                if (!probe && round<4) {
+                    var commitTimer=System.Diagnostics.Stopwatch.StartNew();
+                    if (!RimeSelectCandidate(id,(UIntPtr)rank)) throw new Exception("selection");
+                    RimeCommitComposition(id);
+                    if (ReadCommit(id)!=target) throw new Exception("Commit mismatch");
+                    commits.Add(commitTimer.Elapsed.TotalMilliseconds);
+                } else RimeClearComposition(id);
+            } finally { RimeDestroySession(id); }
+        }
+    }
+    commits.Sort();
+    if (commits.Count>0) Console.WriteLine("commit p50 "+commits[commits.Count/2]+" p95 "+commits[(int)(0.95*commits.Count)]);
+    times.Sort();
+    Console.WriteLine("ms p50 "+times[times.Count/2]+" p95 "+times[(int)(0.95*times.Count)]);
+}
+
+public static void Run(string shared, string path, string cases, bool disable, bool messages, bool phase2, string mode, bool reverse, bool probe) {
     var t = new T { size=Marshal.SizeOf<T>()-4, shared=shared, user=path,
                     app="rime.test", log="", level=1 };
     RimeSetup(ref t);
@@ -143,6 +203,7 @@ public static void Run(string shared, string path, string cases, bool disable, b
     try {
         RimeStartMaintenance(true);
         RimeJoinMaintenanceThread();
+        if (!String.IsNullOrEmpty(mode)) { Preferences(cases, mode, reverse, probe); return; }
         foreach (string line in System.IO.File.ReadLines(cases)) {
             var a = line.Split(' ');
             if (messages ? a.Length != a[0].Length + 1 : a.Length != 4) throw new ArgumentException(line);
@@ -178,4 +239,4 @@ public static void Run(string shared, string path, string cases, bool disable, b
 }
 }
 "@
-[CantoneseTrace]::Run($shared, $root, (Resolve-Path $Cases).Path, $DisableCompletion.IsPresent, $Messages.IsPresent, $Phase2.IsPresent)
+[CantoneseTrace]::Run($shared, $root, (Resolve-Path $Cases).Path, $DisableCompletion.IsPresent, $Messages.IsPresent, $Phase2.IsPresent, $Learning, $Reverse.IsPresent, $Probe.IsPresent)
